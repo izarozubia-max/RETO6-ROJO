@@ -7,15 +7,33 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
+class ErrorDescargaResenas(Exception):
+    """Indica que no se pudo descargar una página de reseñas."""
+
+
+def descargar_html(url):
+    """Descarga el HTML de una página.
+
+    :param url: Dirección de la página.
+    :return: Contenido HTML de la respuesta.
+    :raises ErrorDescargaResenas: Si falla la petición HTTP.
+    """
+    try:
+        respuesta = requests.get(url, timeout=30)
+        respuesta.raise_for_status()
+    except requests.RequestException as error:
+        raise ErrorDescargaResenas(
+            f"No se pudo descargar la página {url}: {error}"
+        ) from error
+
+    return respuesta.text
+
 # Descargamos la portada y buscamos los enlaces a los meses.
 url = "https://isoto-mondragon.github.io/puzztime-resenas/"
-respuesta = requests.get(url, timeout=30)
-respuesta.raise_for_status()
 
-sopa = BeautifulSoup(respuesta.text, "html.parser")
+sopa = BeautifulSoup(descargar_html(url), "html.parser")
 enlaces_meses = sopa.select("a.mes")
 
-print("Código de respuesta:", respuesta.status_code)
 print("Meses encontrados:", len(enlaces_meses))
 assert enlaces_meses, "No se encontraron enlaces a los meses"
 
@@ -28,9 +46,7 @@ for enlace_mes in enlaces_meses:
     esperadas = int(enlace_mes["data-total"])
     url_mes = urljoin(url, enlace_mes["href"])
 
-    respuesta_mes = requests.get(url_mes, timeout=30)
-    respuesta_mes.raise_for_status()
-    sopa_mes = BeautifulSoup(respuesta_mes.text, "html.parser")
+    sopa_mes = BeautifulSoup(descargar_html(url_mes), "html.parser")
 
     primera_pagina = sopa_mes.select_one("a.primera-pagina")
     assert primera_pagina is not None, f"Falta la primera página de {mes}"
@@ -41,9 +57,9 @@ for enlace_mes in enlaces_meses:
 
     # Recorremos las páginas del mes hasta que se acabe el enlace «Siguiente».
     while url_actual is not None:
-        respuesta_pagina = requests.get(url_actual, timeout=30)
-        respuesta_pagina.raise_for_status()
-        sopa_pagina = BeautifulSoup(respuesta_pagina.text, "html.parser")
+        print(f"Descargando {mes}, página {numero_pagina}...", flush=True)
+        sopa_pagina = BeautifulSoup(descargar_html(url_actual), "html.parser")
+        sopa_pagina = BeautifulSoup(descargar_html(url_actual), "html.parser")
 
         resenas_pagina = sopa_pagina.select("article.resena")
 
